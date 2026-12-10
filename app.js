@@ -287,11 +287,13 @@ async function settings(v) {
 const lineVal = (i, k) => (i[k] === undefined || i[k] === null || i[k] === '') ? null : +i[k];
 const itemCost = (i) => lineVal(i, 'cost');
 const pct = (n) => n === null ? '—' : `${n.toFixed(1)}%`;
+// margin = profit as a share of the price; markup = profit on top of cost (60% markup ≈ 37.5% margin)
+const mm = (rev, cost) => `${pct(rev ? (rev - cost) / rev * 100 : null)} margin · ${pct(cost ? (rev - cost) / cost * 100 : null)} markup`;
 // totals over the lines that have that kind of cost, so a half-filled quotation is never compared with a full one
 const sideOf = (items, k) => {
   const has = items.filter((i) => lineVal(i, k) !== null);
   const cost = has.reduce((s, i) => s + lineVal(i, k), 0), rev = has.reduce((s, i) => s + (+i.rate || 0), 0);
-  return { n: has.length, cost, rev, profit: rev - cost, margin: rev ? (rev - cost) / rev * 100 : null };
+  return { n: has.length, cost, rev, profit: rev - cost, margin: rev ? (rev - cost) / rev * 100 : null, markup: cost ? (rev - cost) / cost * 100 : null };
 };
 const profitOf = (items) => {
   const e = sideOf(items, 'cost'), a = sideOf(items, 'actual_cost'), both = items.filter((i) => lineVal(i, 'cost') !== null && lineVal(i, 'actual_cost') !== null);
@@ -310,22 +312,23 @@ async function profit(v, id) {
     <div class="grid">
       ${statCard('Estimated cost', money(sum(E, (x) => x.p.e.cost)), `${E.length} quotations`)}
       ${statCard('Actual cost', money(sum(A, (x) => x.p.a.cost)), `${A.length} quotations`)}
-      ${statCard('Estimated profit', money(ep), pct(sum(E, (x) => x.p.e.rev) ? ep / sum(E, (x) => x.p.e.rev) * 100 : null), ep < 0)}
-      ${statCard('Actual profit', money(ap), pct(ar ? ap / ar * 100 : null), ap < 0)}
+      ${statCard('Estimated profit', money(ep), mm(sum(E, (x) => x.p.e.rev), sum(E, (x) => x.p.e.cost)), ep < 0)}
+      ${statCard('Actual profit', money(ap), mm(ar, sum(A, (x) => x.p.a.cost)), ap < 0)}
       ${statCard('Cost variance', money(vr), 'actual − estimated, lines with both', vr > 0)}
     </div>
     <div class="card"><p class="muted">Open a quotation to enter the estimated cost (what you expect to pay) and the actual cost (what you really paid) for each line. Profit = quotation rate − cost. Cost variance above zero means you spent more than estimated.</p>
-    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Quotation</th><th>Customer</th><th>Status</th><th class="num">Revenue</th><th class="num">Est. cost</th><th class="num">Actual cost</th><th class="num">Est. profit</th><th class="num">Actual profit</th><th class="num">Margin</th></tr></thead><tbody>${calc.map(({ d, p }) => {
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Quotation</th><th>Customer</th><th>Status</th><th class="num">Revenue</th><th class="num">Est. cost</th><th class="num">Actual cost</th><th class="num">Est. profit</th><th class="num">Actual profit</th><th class="num">Margin</th><th class="num">Markup</th></tr></thead><tbody>${calc.map(({ d, p }) => {
       const part = (s) => s.n && s.n < p.total ? `<br><span class="muted">${s.n}/${p.total} lines</span>` : '';
       return `<tr><td><a href="#/profit/${d.id}">${esc(d.number)}</a></td><td>${esc(d.customers?.name)}</td><td>${esc(d.status)}</td><td class="num">${money(d.total)}</td>
        <td class="num">${p.e.n ? money(p.e.cost) : '—'}${part(p.e)}</td><td class="num">${p.a.n ? money(p.a.cost) : '—'}${part(p.a)}</td>
        <td class="num ${p.e.profit < 0 ? 'neg' : ''}">${p.e.n ? money(p.e.profit) : '—'}</td><td class="num ${p.a.profit < 0 ? 'neg' : ''}">${p.a.n ? money(p.a.profit) : '—'}</td>
-       <td class="num">${p.a.n ? pct(p.a.margin) : p.e.n ? `${pct(p.e.margin)}<br><span class="muted">est.</span>` : '—'}</td></tr>`;
+       <td class="num">${p.a.n ? pct(p.a.margin) : p.e.n ? `${pct(p.e.margin)}<br><span class="muted">est.</span>` : '—'}</td>
+       <td class="num">${p.a.n ? pct(p.a.markup) : p.e.n ? `${pct(p.e.markup)}<br><span class="muted">est.</span>` : '—'}</td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="muted">No quotations yet.</p>'}</div>`;
   const n2 = (x) => (x === null || x === undefined ? null : r2(+x));
   $('#xl').onclick = (e) => downloadXlsx(e.currentTarget, 'Cost report', {
-    Quotations: [['Quotation', 'Customer', 'Status', 'Date', 'Revenue (Rs)', 'Estimated cost (Rs)', 'Actual cost (Rs)', 'Estimated profit (Rs)', 'Actual profit (Rs)', 'Margin %'],
-      ...calc.map(({ d, p }) => [d.number, d.customers?.name || '', d.status, d.issue_date, r2(Number(d.total)), p.e.n ? r2(p.e.cost) : null, p.a.n ? r2(p.a.cost) : null, p.e.n ? r2(p.e.profit) : null, p.a.n ? r2(p.a.profit) : null, p.a.n ? n2(p.a.margin) : p.e.n ? n2(p.e.margin) : null])],
+    Quotations: [['Quotation', 'Customer', 'Status', 'Date', 'Revenue (Rs)', 'Estimated cost (Rs)', 'Actual cost (Rs)', 'Estimated profit (Rs)', 'Actual profit (Rs)', 'Margin %', 'Markup %'],
+      ...calc.map(({ d, p }) => [d.number, d.customers?.name || '', d.status, d.issue_date, r2(Number(d.total)), p.e.n ? r2(p.e.cost) : null, p.a.n ? r2(p.a.cost) : null, p.e.n ? r2(p.e.profit) : null, p.a.n ? r2(p.a.profit) : null, p.a.n ? n2(p.a.margin) : p.e.n ? n2(p.e.margin) : null, p.a.n ? n2(p.a.markup) : p.e.n ? n2(p.e.markup) : null])],
     Lines: [['Quotation', 'Customer', 'Status', 'Service date', 'Service', 'Vehicle(s)', 'Provider(s)', 'Revenue (Rs)', 'Estimated cost (Rs)', 'Actual cost (Rs)', 'Profit (Rs)', 'Profit based on'],
       ...rows.flatMap((d) => (d.items || []).map((it) => { const e = lineVal(it, 'cost'), a = lineVal(it, 'actual_cost'), c = a ?? e; return [d.number, d.customers?.name || '', d.status, svcDate(it) || '', lineTitle(it), it.vehicle || fleetText(fleetOf(it)), provNames(it), r2(+it.rate || 0), n2(e), n2(a), c === null ? null : r2((+it.rate || 0) - c), a !== null ? 'actual' : e !== null ? 'estimated' : '']; }))],
   });
@@ -342,11 +345,11 @@ async function profitDetail(v, id) {
     const cm = key === 'colombo';
     const head = cm ? '<th>Date</th><th>Activity</th>' : '<th>Flight</th><th>Airline</th><th>Date</th>';
     const first = (s) => String(s || '').split('\n')[0];
-    return `<h3 class="sec2">${SECTIONS[key]}</h3><div class="tablewrap"><table><thead><tr>${head}<th>Guests</th><th>Vehicle</th><th class="num">Rate</th><th class="num">Estimated cost</th><th class="num">Actual cost</th><th class="num">Est. profit</th><th class="num">Actual profit</th><th class="num">Margin</th></tr></thead><tbody>${idx.map((i) => {
+    return `<h3 class="sec2">${SECTIONS[key]}</h3><div class="tablewrap"><table><thead><tr>${head}<th>Guests</th><th>Vehicle</th><th class="num">Rate</th><th class="num">Estimated cost</th><th class="num">Actual cost</th><th class="num">Est. profit</th><th class="num">Actual profit</th><th class="num">Margin</th><th class="num">Markup</th></tr></thead><tbody>${idx.map((i) => {
       const it = items[i];
       const lead = cm ? `${cell(esc(fdate(it.date)))}${cell(esc(first(it.activity || [it.pickup, it.dropoff].filter(Boolean).join(' → '))), ` title="${esc(it.activity)}"`)}` : `${cell(esc(it.flight))}${cell(esc(it.airline))}${cell(esc(fdate(it.date)))}`;
       return `<tr>${lead}${cell(esc(it.guests))}${cell(esc(it.vehicle))}<td class="num">${money(it.rate)}</td>${inp(i, 'data-cost', 'Estimated cost', lineVal(it, 'cost'))}${inp(i, 'data-actual', 'Actual cost', lineVal(it, 'actual_cost'))}
-        <td class="num" data-p="${i}">—</td><td class="num" data-ap="${i}">—</td><td class="num" data-m="${i}">—</td></tr>`;
+        <td class="num" data-p="${i}">—</td><td class="num" data-ap="${i}">—</td><td class="num" data-m="${i}">—</td><td class="num" data-mu="${i}">—</td></tr>`;
     }).join('')}</tbody></table></div>`;
   };
   v.innerHTML = `<div class="row"><h2>Cost vs Profit · ${esc(d.number)}</h2><span><a href="#/view/${d.id}"><button>View quotation</button></a> <a href="#/profit"><button>All quotations</button></a></span></div>
@@ -374,11 +377,12 @@ async function profitDetail(v, id) {
       mark(v.querySelector(`[data-ap="${i}"]`), ac === null ? null : rate(i) - ac);
       const base = ac !== null ? ac : ec, mc = v.querySelector(`[data-m="${i}"]`);
       mc.textContent = base === null || !rate(i) ? '—' : pct((rate(i) - base) / rate(i) * 100) + (ac === null ? ' est.' : ''); mc.className = 'num' + (base !== null && rate(i) - base < 0 ? ' neg' : '');
+      const mu = v.querySelector(`[data-mu="${i}"]`); mu.textContent = !base ? '—' : pct((rate(i) - base) / base * 100) + (ac === null ? ' est.' : ''); mu.className = mc.className;
     });
     const ep = E.rev - E.cost, ap = A.rev - A.cost, set = (id, t, neg) => { const el = $('#' + id); el.textContent = t; el.parentElement.className = neg ? 'neg' : ''; };
     set('sRev', money(rev)); set('sEst', money(E.cost)); set('sAct', money(A.cost));
-    set('sEP', money(ep), ep < 0); $('#sEM').textContent = pct(E.rev ? ep / E.rev * 100 : null);
-    set('sAP', money(ap), ap < 0); $('#sAM').textContent = pct(A.rev ? ap / A.rev * 100 : null);
+    set('sEP', money(ep), ep < 0); $('#sEM').textContent = mm(E.rev, E.cost);
+    set('sAP', money(ap), ap < 0); $('#sAM').textContent = mm(A.rev, A.cost);
     set('sVar', money(vr), vr > 0);
     $('#sNote').textContent = `Estimated cost entered for ${E.n} of ${items.length} lines, actual cost for ${A.n}. Each profit figure covers only the lines that have that cost.`;
   };
