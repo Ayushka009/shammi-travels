@@ -1218,7 +1218,7 @@ function messageCtx(d, c, f, B, bankLines) {
 
 async function messagePanel(v, d, c, f, B, bankLines) {
   // customers billed in another currency pay cash on arrival: drop the bank/payment-reference lines of the templates ({{bank}} already holds the cash note)
-  const cashTpl = (s) => curOf(c) === 'LKR' ? s : String(s || '').split('\n').filter((l) => !/account below|payment reference|bank details/i.test(l)).join('\n').replace(/Sri Lankan Rupees \(LKR\)/g, 'US dollars (US$)');
+  const cashTpl = (s) => { if (curOf(c) === 'LKR' || !s) return s; const lines = String(s).split('\n'), kept = lines.filter((l) => !/account below|payment reference|bank details/i.test(l)); let out = kept.join('\n').replace(/Sri Lankan Rupees \(LKR\)/g, 'US dollars (US$)'); if (kept.length < lines.length && !out.includes('{{bank}}')) out += '\nPayment will be collected in cash upon arrival.'; return out; };
   const ctx = messageCtx(d, c, f, B, bankLines);
   const stages = STAGES.filter((s) => s.types.includes(d.type));
   const dead = d.status === 'cancelled' || d.status === 'rejected';   // nothing to say to the client about these
