@@ -1316,8 +1316,10 @@ async function view(v, id) {
   const usd = (i) => (i.rate_usd > 0 ? +i.rate_usd : r2(Number(i.rate) / fx.rate)); // US$ as typed, else converted
   const lm = (i) => (fx ? usdFmt(usd(i)) : money(i.rate));
   const usdTotal = fx && d.items?.length ? usdFmt(d.items.reduce((t, i) => t + usd(i), 0)) : null; // sum of the shown lines, so the page adds up
-  const B = S, bankLines = (S.bank || '').split('\n').filter((l) => l.trim()), c = d.customers || {}, f = d.data || {};
-  const bankHtml = bankLines.length ? bankLines.map((l) => `<p class="p">${esc(l)}</p>`).join('') : '<p class="p err noprint">Bank details are missing: add them in Settings.</p>';
+  const c = d.customers || {}, foreign = curOf(c) !== 'LKR'; // customers billed in another currency pay in cash on arrival, so no bank details
+  const CASH = 'Payment will be collected in cash upon arrival.';
+  const B = S, bankLines = foreign ? [CASH] : (S.bank || '').split('\n').filter((l) => l.trim()), f = d.data || {};
+  const bankHtml = foreign ? `<p class="p">${CASH}</p>` : bankLines.length ? bankLines.map((l) => `<p class="p">${esc(l)}</p>`).join('') : '<p class="p err noprint">Bank details are missing: add them in Settings.</p>';
   const termsHtml = (t) => {
     const lines = String(t || '').split('\n').filter((l) => l.trim());
     const legacy = !lines.some((l) => /^(- |\d+\. |\| )/.test(l)); // older agreements: every plain line is a bullet
@@ -1362,7 +1364,7 @@ async function view(v, id) {
   const signBlock = `<h4>${signNo}. Signatures</h4><p class="p">By signing below, both Parties acknowledge that they have read, understood and agreed to the terms and conditions of this Agreement.</p>
     <div class="sig"><div><b>FOR THE SERVICE PROVIDER</b><br>${esc(provider)}<br>Name: ${esc(B.signatory || 'Ayushka Weerasinghe')}<br>Date: ${esc(ldate(d.issue_date, '-'))}</div>
     <div><b>FOR THE CLIENT</b><br>${esc(client)}<br>Name: ${esc(c.name)}<br>Designation: ____________________<br>Signature: ____________________<br>Date: ____________________</div></div>`;
-  const bank = bankLines.length ? `<h4>Bank Details</h4>${bankLines.map((l) => `<p class="b">${esc(l)}</p>`).join('')}` : '';
+  const bank = foreign ? `<h4>Payment</h4><p class="b">${CASH}</p>` : bankLines.length ? `<h4>Bank Details</h4>${bankLines.map((l) => `<p class="b">${esc(l)}</p>`).join('')}` : '';
   const sch = schedule(d), paidSum = r2(sch.filter((s) => s.paid).reduce((a, s) => a + s.amount, 0)), balance = r2(Number(d.total) - paidSum);
   const stamp = d.type !== 'invoice' ? '' : d.status === 'cancelled' ? 'CANCELLED' : balance <= 0.004 ? 'PAID' : paidSum > 0 ? 'PARTLY PAID' : 'UNPAID';
   // invoices show the total only; the line-by-line breakdown stays on the quotation
@@ -1376,7 +1378,7 @@ async function view(v, id) {
        <td>${s.paid ? 'Paid' + (s.paidDate ? ' ' + esc(fdate(s.paidDate)) : '') : 'Unpaid'}<span class="noprint"> ${s.paid ? '' : `<input type="date" class="pd" data-pd="${i}" min="${DMIN}" max="${DMAX}" value="${today()}" aria-label="Date paid"> `}<button type="button" class="mini" data-pay="${i}">${s.paid ? 'Mark unpaid' : 'Mark paid'}</button></span></td></tr>`).join('')}</tbody></table>
     <table class="sumtbl"><tr><td>Invoice total</td><td class="r">${usdTotal || dm(d.total)}</td></tr><tr><td>Amount paid</td><td class="r">${dm(paidSum)}</td></tr><tr><td><b>Balance due</b></td><td class="r"><b>${dm(balance)}</b></td></tr></table>
     ${bank || '<p class="p err noprint">Bank details are missing: add them in Settings.</p>'}
-    <p class="p">Please quote invoice number <b>${esc(d.number)}</b> as the payment reference. All amounts are in ${fx ? 'US dollars (US$)' : 'Sri Lankan Rupees (LKR)'}.</p>
+    <p class="p">${foreign ? '' : `Please quote invoice number <b>${esc(d.number)}</b> as the payment reference. `}All amounts are in ${fx ? 'US dollars (US$)' : 'Sri Lankan Rupees (LKR)'}.</p>
     <p class="p">Services are subject to the agreed Terms &amp; Conditions.</p>`;
   const agrVeh = (d.items || []).length ? fleetSummary(d.items) : f.vehicle; // follows the quotation's lines
   const body = d.type === 'agreement' ? `
