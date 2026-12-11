@@ -1217,6 +1217,8 @@ function messageCtx(d, c, f, B, bankLines) {
 }
 
 async function messagePanel(v, d, c, f, B, bankLines) {
+  // customers billed in another currency pay cash on arrival: drop the bank/payment-reference lines of the templates ({{bank}} already holds the cash note)
+  const cashTpl = (s) => curOf(c) === 'LKR' ? s : String(s || '').split('\n').filter((l) => !/account below|payment reference|bank details/i.test(l)).join('\n').replace(/Sri Lankan Rupees \(LKR\)/g, 'US dollars (US$)');
   const ctx = messageCtx(d, c, f, B, bankLines);
   const stages = STAGES.filter((s) => s.types.includes(d.type));
   const dead = d.status === 'cancelled' || d.status === 'rejected';   // nothing to say to the client about these
@@ -1251,7 +1253,7 @@ async function messagePanel(v, d, c, f, B, bankLines) {
       <label>Message <textarea id="mwa" rows="7"></textarea></label>
       <p><a class="btnlink primary" id="mwalink" target="_blank" rel="noopener noreferrer">Open WhatsApp</a> <button type="button" data-copy="mwa">Copy message</button></p>
       <p class="muted">WhatsApp cannot attach files from this button either: attach the PDF in WhatsApp.</p><p id="mcopied" class="muted" role="status"></p>`;
-    $('#msubj').value = fillMsg(t.subject, ctx); $('#mmail').value = fillMsg(t.email, ctx); $('#mwa').value = fillMsg(t.whatsapp, ctx);
+    $('#msubj').value = fillMsg(t.subject, ctx); $('#mmail').value = fillMsg(cashTpl(t.email), ctx); $('#mwa').value = fillMsg(cashTpl(t.whatsapp), ctx);
     const sync = () => {
       const mail = `mailto:${encodeURIComponent(c.email || '').replace(/%40/g, '@')}?subject=${encodeURIComponent($('#msubj').value)}&body=${encodeURIComponent($('#mmail').value.replace(/\n/g, '\r\n'))}`;
       $('#mmailto').href = mail;
