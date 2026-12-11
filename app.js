@@ -1376,7 +1376,7 @@ async function view(v, id) {
        <td>${s.paid ? 'Paid' + (s.paidDate ? ' ' + esc(fdate(s.paidDate)) : '') : 'Unpaid'}<span class="noprint"> ${s.paid ? '' : `<input type="date" class="pd" data-pd="${i}" min="${DMIN}" max="${DMAX}" value="${today()}" aria-label="Date paid"> `}<button type="button" class="mini" data-pay="${i}">${s.paid ? 'Mark unpaid' : 'Mark paid'}</button></span></td></tr>`).join('')}</tbody></table>
     <table class="sumtbl"><tr><td>Invoice total</td><td class="r">${usdTotal || dm(d.total)}</td></tr><tr><td>Amount paid</td><td class="r">${dm(paidSum)}</td></tr><tr><td><b>Balance due</b></td><td class="r"><b>${dm(balance)}</b></td></tr></table>
     ${bank || '<p class="p err noprint">Bank details are missing: add them in Settings.</p>'}
-    <p class="p">Please quote invoice number <b>${esc(d.number)}</b> as the payment reference. All amounts are in Sri Lankan Rupees (LKR).</p>
+    <p class="p">Please quote invoice number <b>${esc(d.number)}</b> as the payment reference. All amounts are in ${fx ? 'US dollars (US$)' : 'Sri Lankan Rupees (LKR)'}.</p>
     <p class="p">Services are subject to the agreed Terms &amp; Conditions.</p>`;
   const agrVeh = (d.items || []).length ? fleetSummary(d.items) : f.vehicle; // follows the quotation's lines
   const body = d.type === 'agreement' ? `
