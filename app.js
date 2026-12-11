@@ -810,11 +810,28 @@ async function customer(v, id) {
   const paidAmt = liveInv.reduce((s, d) => s + paidOf(d), 0), owedAmt = liveInv.reduce((s, d) => s + Number(d.total) - paidOf(d), 0);
   const block = (t, title) => `<div class="card"><div class="row"><h3>${title} (${by(t).length})</h3><a href="#/edit/${t}/-/${id}"><button class="primary">New ${LABEL[t].toLowerCase()}</button></a></div>${table(by(t), true)}</div>`;
   v.innerHTML = `<div class="row"><h2>${esc(c.name)}</h2><a href="#/customers"><button>All customers</button></a></div>
-    <div class="card"><span class="muted">${esc([c.phone, c.email, c.address].filter(Boolean).join(' · ')) || 'No contact details'}</span></div>
+    <div class="card"><span class="muted">${esc([c.phone, c.email, c.address].filter(Boolean).join(' · ')) || 'No contact details'}</span>
+      <details class="guide"><summary>Edit customer details</summary>
+        <form id="cedit" class="grid">
+          <label>Name <input name="name" required maxlength="120" value="${esc(c.name)}"></label><label>Phone <input name="phone" type="tel" pattern="[0-9+ ]{7,20}" maxlength="20" title="7 to 20 characters: digits, + and spaces" value="${esc(c.phone)}"></label>
+          <label>Email <input name="email" type="email" maxlength="120" value="${esc(c.email)}"></label><label>Address <input name="address" maxlength="200" value="${esc(c.address)}"></label>
+          <p id="ceerr" class="err" role="alert" style="grid-column:1/-1"></p>
+          <div><button class="primary">Save details</button></div></form>
+        <p class="muted">The new details show on all of this customer's quotations, invoices and agreements.</p></details></div>
     <div class="card row"><label style="margin:0">Billing currency <select id="ccur"><option value="LKR" ${curOf(c) === 'LKR' ? 'selected' : ''}>Rs (LKR)</option><option value="USD" ${curOf(c) === 'USD' ? 'selected' : ''}>US$ (USD)</option></select></label>
       <span class="muted" id="cok">${curOf(c) === 'USD' ? 'Documents for this customer show US$, converted from Rs at the CBSL rate of the 15th of the document month. Totals here stay in Rs.' : 'Documents show Rs.'}</span></div>
     <div class="grid"><div class="card stat"><span class="muted">Paid</span><b>${money(paidAmt)}</b></div><div class="card stat"><span class="muted">Outstanding</span><b>${money(owedAmt)}</b></div></div>
     ${block('invoice', 'Invoices')}${block('quotation', 'Quotations')}${block('agreement', 'Agreements')}`;
+  $('#cedit').onsubmit = async (e) => {
+    e.preventDefault();
+    const row = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, String(x).trim().replace(/\s+/g, ' ')]));
+    if (!row.name) { $('#ceerr').textContent = 'Enter the customer name.'; return; }
+    try {
+      const others = await q(sb.from('customers').select('id,name').neq('id', id));
+      if (others.some((o) => o.name.toLowerCase() === row.name.toLowerCase())) { $('#ceerr').textContent = `A customer named “${row.name}” already exists.`; return; }
+      await q(sb.from('customers').update(row).eq('id', id)); route(true);
+    } catch (err) { $('#ceerr').textContent = err.message; }
+  };
   $('#ccur').onchange = async (e) => {
     try { await q(sb.from('customers').update({ currency: e.target.value }).eq('id', id)); route(true); } catch (err) { alert(err.message); }
   };
